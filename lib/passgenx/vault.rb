@@ -17,6 +17,11 @@ module Passgenx
   #
   # @note We use YAML here because it's human-readable and standard in the Ruby
   #   ecosystem, allowing power users to manually curate their identifier list.
+  #
+  # @example Store and look up an identifier
+  #   vault = Passgenx::Vault.new
+  #   vault.generate_and_store('github.com') # => a random 16-character hex string
+  #   vault.get_identifier('github.com')     # => the same hex string, read back from disk
   class Vault
     # Path to the vault file in user's home directory
     VAULT_PATH = File.expand_path('~/.passgenx/vault.yml').freeze
@@ -25,6 +30,8 @@ module Passgenx
     #
     # Creates the vault directory if it doesn't exist and loads existing
     # vault data from disk, or initializes an empty hash if no vault exists.
+    #
+    # @return [Vault]
     def initialize
       FileUtils.mkdir_p(File.dirname(VAULT_PATH))
       @vault = load_vault || {}
@@ -44,6 +51,7 @@ module Passgenx
     # @param identifier [String] The identifier to store
     #
     # @return [void]
+    # @raise [SystemCallError] if the vault file can't be written
     def store_identifier(domain, identifier)
       @vault[domain] = identifier
       persist!

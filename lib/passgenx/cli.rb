@@ -23,6 +23,7 @@ module Passgenx
     # interactive configuration. Flags take precedence over interactive prompts.
     #
     # @param argv [Array<String>] Command-line arguments from ARGV
+    # @return [CLI]
     def initialize(argv)
       @argv = argv
       @options = {
@@ -40,7 +41,11 @@ module Passgenx
     # (for password generation). All exceptions are caught and displayed
     # gracefully to avoid stack traces in production use.
     #
+    # @example
+    #   Passgenx::CLI.new(['--length', '20', '--no-symbols']).run
+    #
     # @return [void]
+    # @raise [SystemExit] with status 1 on any error, or status 0 after `--help` / `--version`
     def run
       parse_options
 

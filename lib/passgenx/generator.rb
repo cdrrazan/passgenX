@@ -11,8 +11,16 @@ module Passgenx
   #
   # This class handles the building of characters sets and the seeded random distribution
   # used to select characters for the final password.
+  #
+  # @example Generate a 20-character password
+  #   Passgenx::Generator.new(domain: 'github.com', master_password: 'correct horse', identifier: 'default')
+  #     .generate(length: 20, case_type: 'both', include_symbols: true, include_digits: true)
+  #   # => the same 20-character string every time for these inputs
   class Generator
-    # Available symbols for password generation
+    # Available symbols for password generation.
+    #
+    # Changing this list (adding, removing or reordering) changes every password that
+    # includes symbols, so treat it as frozen for the lifetime of a major version.
     SYMBOLS = %w[
       ! @ # $ % ^ & * ( ) _ + - = [ ] { } ; : , . ? < > / \\ | ~ `
     ].freeze
@@ -22,6 +30,7 @@ module Passgenx
     # @param domain [String] The domain or service name
     # @param master_password [String] The master password
     # @param identifier [String] Optional identifier for different passwords per domain
+    # @return [Generator]
     def initialize(domain:, master_password:, identifier:)
       @domain = domain
       @master_password = master_password
@@ -72,11 +81,11 @@ module Passgenx
     #
     # @return [Random] A seeded random number generator instance.
     def seeded_rng
-      # Note: We use a pipe delimiter to prevent collision between (domain: 'a', password: 'bc')
+      # NOTE: We use a pipe delimiter to prevent collision between (domain: 'a', password: 'bc')
       # and (domain: 'ab', password: 'c').
       seed_input = "#{@domain}|#{@master_password}|#{@identifier}"
       seed = Digest::SHA256.hexdigest(seed_input).to_i(16)
-      
+
       # Ruby's Random class is Mersenne Twister-based and deterministic for a given seed.
       Random.new(seed)
     end

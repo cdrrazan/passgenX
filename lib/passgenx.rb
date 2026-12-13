@@ -37,7 +37,7 @@ require_relative 'passgenx/cli'
 # identifier, you can recover your credentials from any machine running Ruby, without
 # ever having a "vault" that can be leaked or lost.
 #
-# @author senior-dev-team
-# @version 0.1.0
+# @author Rajan Bhattarai
+# @see Passgenx::VERSION
 module Passgenx
 end
