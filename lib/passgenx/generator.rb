@@ -72,11 +72,11 @@ module Passgenx
     #
     # @return [Random] A seeded random number generator instance.
     def seeded_rng
-      # Note: We use a pipe delimiter to prevent collision between (domain: 'a', password: 'bc')
+      # NOTE: We use a pipe delimiter to prevent collision between (domain: 'a', password: 'bc')
       # and (domain: 'ab', password: 'c').
       seed_input = "#{@domain}|#{@master_password}|#{@identifier}"
       seed = Digest::SHA256.hexdigest(seed_input).to_i(16)
-      
+
       # Ruby's Random class is Mersenne Twister-based and deterministic for a given seed.
       Random.new(seed)
     end
