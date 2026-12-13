@@ -1,4 +1,4 @@
-# passgenX 🔐
+# passgenX: Deterministic Password Generator CLI 🔐
 
           .-------------------------------------------------------------------.
           |██████╗  █████╗ ███████╗███████╗ ██████╗ ███████╗███╗   ██╗██╗  ██╗|
@@ -11,122 +11,141 @@
 
                     🔐 Deterministic Password Generator for Rubyists
 
-**passgenX** is a secure, deterministic password generator based on a master
-password, domain, and secret identifier. It helps you recreate passwords
-*without storing them remotely*—great for disaster recovery or reducing
-dependency on password managers.
+[![CI](https://github.com/cdrrazan/passgenX/actions/workflows/ci.yml/badge.svg)](https://github.com/cdrrazan/passgenX/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Ruby](https://img.shields.io/badge/Ruby-3.4-CC342D?logo=ruby&logoColor=white)](.ruby-version)
 
-- 💡 Deterministic: Same inputs → same password.
-- 🧠 Remember just one master password.
-- 🧱 Optional local vault for managing secret identifiers.
-- 🔒 Works offline, open source, and CLI-based.
+**passgenX** is a secure, deterministic password generator CLI written in Ruby. It derives a password from a master password, a domain and a secret identifier, so you can recreate your passwords *without storing them anywhere*. Great for disaster recovery, or for reducing your dependency on password managers.
 
----
+- 💡 **Deterministic:** same inputs → same password, on any machine.
+- 🧠 **One secret:** remember a single master password.
+- 🧱 **Optional local vault** for per-domain identifiers.
+- 🔒 **Offline:** nothing is sent over the network, ever.
+
+Website: [passgenx.builtwith.rsynk.com](https://passgenx.builtwith.rsynk.com)
+
+## Table of contents
+
+- [Features](#-features)
+- [Tech stack](#-tech-stack)
+- [How it works](#-how-it-works)
+- [Installation](#-installation)
+- [Usage](#-usage)
+- [Vault system](#-vault-system)
+- [Development](#-development)
+- [Project structure](#-project-structure)
+- [Contributing](#-contributing)
+- [License](#-license)
+- [Author](#-author)
 
 ## ✨ Features
 
-- Deterministic password generation (SHA256 + character filtering)
-- Custom options: length, casing, symbols, digits
-- Optional identifier system (for multiple accounts per domain)
-- Vault system: `~/.passgenx/vault.yml`
-- No external dependencies
-- Works anywhere Ruby does
+| Feature | Details |
+|---|---|
+| Deterministic generation | SHA-256 seed from `domain \| master password \| identifier`, fed into Ruby's seeded `Random` |
+| Custom character sets | Length, casing (`lower` / `upper` / `both`), symbols, digits |
+| Identifiers | Multiple passwords per domain (e.g. work and personal accounts) |
+| Local vault | Random identifiers stored in `~/.passgenx/vault.yml` |
+| Masked input | The master password is read with echo turned off |
+| Clipboard | `--copy` copies the password with `pbcopy` (macOS) |
+| Hybrid CLI | Pass flags for scripting; anything you leave out is prompted for |
 
----
+## 🧰 Tech stack
+
+| Component | Version |
+|---|---|
+| Ruby | 3.4 (see [`.ruby-version`](.ruby-version)) |
+| CLI parsing | `OptionParser` (stdlib) |
+| Terminal colours | [`colorize`](https://github.com/fazibear/colorize) 1.1 |
+| Tests | RSpec 3.13 |
+| Lint | RuboCop 1.75 |
+
+## 🧠 How it works
+
+```mermaid
+flowchart LR
+    U([User]) -->|flags + prompts| CLI[Passgenx::CLI]
+    CLI -->|identifier lookup / setup| V[Passgenx::Vault]
+    V <-->|YAML| F[("~/.passgenx/vault.yml")]
+    CLI -->|domain, master password, identifier| G[Passgenx::Generator]
+    G -->|SHA-256 seed| R[Seeded Random]
+    R -->|pick from charset| P([Password])
+```
+
+1. The CLI collects the domain, master password and identifier. An empty identifier falls back to the vault entry for that domain, then to `default`.
+2. `Passgenx::Generator` hashes `domain|master_password|identifier` with SHA-256 and uses the digest as the seed for Ruby's `Random`.
+3. Characters are picked from the configured character set using that seeded generator, so the same inputs always give the same password.
+
+> ⚠️ Changing any input (even the identifier) produces a completely different password. Keep your identifiers safe, or keep using the vault.
 
 ## 🔧 Installation
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/cdrrazan/passgenX.git
-   cd passgenX
-   ```
+Prerequisites: Ruby 3.4 and Bundler.
 
-2. Install dependencies:
-   ```bash
-   bundle install
-   ```
+```bash
+git clone https://github.com/cdrrazan/passgenX.git
+cd passgenX
+bundle install
+```
 
-3. (Optional) Symlink the executable to your path:
-   ```bash
-   chmod +x bin/passgenx
-   ln -s "$(pwd)/bin/passgenx" /usr/local/bin/passgenx
-   ```
+Optionally, put the executable on your `PATH`:
 
----
+```bash
+chmod +x bin/passgenx
+ln -s "$(pwd)/bin/passgenx" /usr/local/bin/passgenx
+```
 
 ## 🚀 Usage
 
-### Generate a password interactively
+### Generate a password
 
 ```bash
-  bin/passgenx
+bin/passgenx
 ```
 
-**Prompts:**
+You'll be prompted for:
 
 - Domain
 - Master password (masked)
-- Identifier (optional — auto-filled from vault if set)
-- Custom options: length, casing, symbols, digits
+- Identifier (optional; uses the vault entry for the domain, then `default`)
+- Length, casing, symbols and digits, unless set with flags
 
----
+### Options
 
-### Setup identifier in vault
+```text
+🔐 Usage: passgenx [options]
+        --length LENGTH              Password length (default: 16)
+        --case TYPE                  Character case: lower, upper, both (default: both)
+        --symbols                    Include symbols
+        --no-symbols                 Exclude symbols
+        --digits                     Include digits
+        --no-digits                  Exclude digits
+        --copy                       Copy password to clipboard
+    -v, --version                    Show version
+    -h, --help                       Display this help message
+```
+
+Any option you set with a flag skips its prompt. A length typed at the prompt is clamped to 8–64 characters.
 
 ```bash
-  bin/passgenx setup
+# 24 characters, no symbols, copied to the clipboard (macOS)
+bin/passgenx --length 24 --no-symbols --copy
 ```
 
-Stores a securely generated identifier for the given domain in
-`~/.passgenx/vault.yml`.
-
----
-
-### Example
+### Store an identifier in the vault
 
 ```bash
-$ passgenx
-Enter domain: github.com
-Enter master password: •••••••••••
-Enter identifier (optional):
-Password length (default 16): 20
-Use casing? (lower/upper/both): both
-Include symbols? (y/n): y
-Include digits? (y/n): y
-🔄 Generating password...
-✅ Your password: Yc!wKq7#GhU1E@avxz3Z
+bin/passgenx setup
 ```
 
----
+Generates a random 16-character identifier for the domain you enter and saves it in `~/.passgenx/vault.yml`. Later runs pick it up automatically when you leave the identifier prompt empty.
 
-## 🗂 Vault System
+### Sample session
 
-- Your vault lives at `~/.passgenx/vault.yml`
-- Use `passgenx setup` to create entries
-- Identifiers are never uploaded or shared
-- You can edit this YAML manually or keep it in version control (if encrypted)
-
----
-
-## Sample Output
-
-```
-.-------------------------------------------------------------------.
-|██████╗  █████╗ ███████╗███████╗ ██████╗ ███████╗███╗   ██╗██╗  ██╗|
-|██╔══██╗██╔══██╗██╔════╝██╔════╝██╔════╝ ██╔════╝████╗  ██║╚██╗██╔╝|
-|██████╔╝███████║███████╗███████╗██║  ███╗█████╗  ██╔██╗ ██║ ╚███╔╝ |
-|██╔═══╝ ██╔══██║╚════██║╚════██║██║   ██║██╔══╝  ██║╚██╗██║ ██╔██╗ |
-|██║     ██║  ██║███████║███████║╚██████╔╝███████╗██║ ╚████║██╔╝ ██╗|
-|╚═╝     ╚═╝  ╚═╝╚══════╝╚══════╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝╚═╝  ╚═╝|
-'-------------------------------------------------------------------'
-
-         🔐 Deterministic Password Generator for Rubyists
-
-
+```text
 🌐  Domain: github.com
-🔑  Master password: 
-🆔  Identifier (optional, press Enter to use vault/default): 
+🔑  Master password:
+🆔  Identifier (optional, press Enter to use vault/default):
 
 ⚙️  Configuration
 📏  Password length (default 16): 20
@@ -137,33 +156,51 @@ Include digits? (y/n): y
 🔄 Generating password with length: 20
 
 --------------------------------------------------
-✅  Your generated password: xxxxxxxxxxxxxxxxxx
+✅  Your generated password: xxxxxxxxxxxxxxxxxxxx
 --------------------------------------------------
-
 ```
 
----
+## 🗂 Vault system
+
+- The vault lives at `~/.passgenx/vault.yml`.
+- `passgenx setup` creates entries; you can also edit the YAML by hand (`domain: identifier`).
+- Identifiers never leave your machine. Back the file up: losing an identifier means losing the passwords derived from it.
+- If the file is corrupted, passgenX starts with an empty vault instead of crashing.
 
 ## 🧪 Development
 
-Clone and run locally:
-
 ```bash
-git clone https://github.com/cdrrazan/passgenX.git
-cd passgenX
 bundle install
-bin/passgenx
+bundle exec rspec       # tests
+bundle exec rubocop     # lint
+bin/passgenx            # run locally
 ```
 
----
+CI runs RuboCop and RSpec on every push and pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
+
+## 📁 Project structure
+
+```text
+passgenX/
+├── bin/passgenx              # executable entry point
+├── lib/
+│   ├── passgenx.rb           # loads the library
+│   └── passgenx/
+│       ├── cli.rb            # option parsing, prompts, output
+│       ├── generator.rb      # deterministic password generation
+│       ├── vault.rb          # local YAML identifier store
+│       └── version.rb        # Passgenx::VERSION
+└── spec/                     # RSpec suite
+```
+
+## 🤝 Contributing
+
+Bug reports and pull requests are welcome on [GitHub](https://github.com/cdrrazan/passgenX/issues). Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first. Security issues go through [SECURITY.md](SECURITY.md), not public issues.
 
 ## 🛡 License
 
-This project is licensed under the [MIT License](LICENSE.txt).
+Released under the [MIT License](LICENSE).
 
----
+## 👤 Author
 
-## 📫 Contributing
-
-Bug reports and pull requests are welcome on GitHub
-at [cdrrazan/passgenX](https://github.com/cdrrazan/passgenX/issues).
+**Rajan Bhattarai** ([@cdrrazan](https://github.com/cdrrazan)) · [cdrrazan.com](https://cdrrazan.com)
