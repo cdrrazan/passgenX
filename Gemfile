@@ -5,7 +5,7 @@ source 'https://rubygems.org'
 gem 'colorize'
 
 group :development do
-  gem 'rake', '~> 13.0'
+  gem 'rake', '~> 13.4'
   gem 'rspec', '~> 3.12'
-  gem 'rubocop', '~> 1.50', require: false
+  gem 'rubocop', '~> 1.93', require: false
 end
